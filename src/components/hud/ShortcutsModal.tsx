@@ -1,3 +1,4 @@
+import { BRAND } from '../../brand';
 import { useStudioStore } from '../../store/useStudioStore';
 import { Kbd, Modal } from '../ui';
 
@@ -37,7 +38,7 @@ export function ShortcutsModal() {
       open={open}
       onClose={() => setShellState({ shortcutsOpen: false })}
       title="Keyboard Shortcuts"
-      subtitle="Navigate Mechora Studio without leaving the keyboard."
+      subtitle={`Navigate ${BRAND.name} Studio without leaving the keyboard.`}
       maxWidth="max-w-lg"
     >
       <div className="space-y-4">

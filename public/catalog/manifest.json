@@ -5,7 +5,7 @@
     "vehiclesTotal": 27374,
     "vehiclesOfficialCount": 7701,
     "enginesTotal": 343,
-    "real3dModelsBundled": 0,
+    "real3dModelsBundled": 11,
     "vehicleArchetypes": 41,
     "engineTemplates": 46,
     "shardsCount": 14
@@ -142,12 +142,22 @@
       "retrievedAt": "2026-12-11"
     },
     {
-      "id": "mechora-archetypes",
-      "name": "Mechora Parametric Archetypes & Reference Engine Templates",
-      "url": "https://github.com/Jayaadeep/mechora",
+      "id": "mechd-archetypes",
+      "name": "MechD Parametric Archetypes & Reference Engine Templates",
+      "url": "https://mechd.app",
       "license": "Estimated class baselines (marked Estimated in UI)",
       "recordCount": 87,
       "coverageNotes": "41 parametric vehicle archetypes and 46 reference engine kinematics/thermodynamic templates used when OEM dimensions are unavailable.",
+      "retrievedAt": "2026-12-11"
+    },
+    {
+      "id": "cc0-starter-3d",
+      "name": "Zuujis CC0 Cars & KenneyNL Racing Starter 3D Pack (Game-Style)",
+      "url": "https://github.com/zuujis-cc0/free-game-assets-cars",
+      "license": "CC0-1.0 / MIT",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "recordCount": 11,
+      "coverageNotes": "11 game-style .glb vehicle shells bundled under public/models/cc0/ with full credit.",
       "retrievedAt": "2026-12-11"
     }
   ]

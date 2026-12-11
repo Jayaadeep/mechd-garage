@@ -1,3 +1,5 @@
+import { BRAND } from '../brand';
+
 export type EngineerRole = 'student' | 'hobbyist' | 'pro';
 export type ThemeAccent = 'ember' | 'plasma' | 'graphite';
 export type StarterPreset = 'aero300' | 'trackV8' | 'ecoInline4';
@@ -32,8 +34,8 @@ export interface AuthService {
   signOut(): Promise<void>;
 }
 
-const SESSION_KEY = 'mf_auth_session_v1';
-const USERS_KEY = 'mf_auth_users_v1';
+const SESSION_KEY = BRAND.storageKeys.authSession;
+const USERS_KEY = BRAND.storageKeys.authUsers;
 
 interface StoredLocalUser extends AuthUser {
   passwordHash: string;
@@ -148,10 +150,10 @@ class LocalMockAuthService implements AuthService {
     await delay(380);
     const email =
       provider === 'google'
-        ? 'engineer.google@mechora.local'
+        ? `engineer.google@${BRAND.domain}`
         : provider === 'github'
-          ? 'engineer.github@mechora.local'
-          : 'demo@mechora.local';
+          ? `engineer.github@${BRAND.domain}`
+          : `demo@${BRAND.domain}`;
     const users = readLocalUsers();
     const existing = users.find((u) => u.email === email);
     let user: AuthUser;

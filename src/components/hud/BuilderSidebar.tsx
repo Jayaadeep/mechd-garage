@@ -1,6 +1,18 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronLeft, Flame, Pause, Play, RotateCcw, Sparkles, Wind, Wrench, X } from 'lucide-react';
+import {
+  Box,
+  ChevronLeft,
+  Flame,
+  Lock,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Wind,
+  Wrench,
+  X,
+} from 'lucide-react';
 import { computeAeroMetrics } from '../../simulation/aeroSolver';
 import { computeEnginePerformance } from '../../simulation/engineMath';
 import {
@@ -13,6 +25,7 @@ import {
 } from '../../store/useStudioStore';
 import { Badge, Button, Card, SegmentedControl, Slider, Toggle } from '../ui';
 import { DynoChart } from './DynoChart';
+import { RealModelMatchModal } from './RealModelMatchModal';
 
 const PART_LABELS: { id: PaintablePartId; label: string }[] = [
   { id: 'body', label: 'Body Shell' },
@@ -80,6 +93,7 @@ export function BuilderSidebar({
   const leftPanelCollapsed = useStudioStore((s) => s.leftPanelCollapsed);
   const leftPanelWidth = useStudioStore((s) => s.leftPanelWidth);
   const setShellState = useStudioStore((s) => s.setShellState);
+  const [modelModalOpen, setModelModalOpen] = useState(false);
 
   const perf = useMemo(() => computeEnginePerformance(engine), [engine]);
   const aero = useMemo(
@@ -127,6 +141,59 @@ export function BuilderSidebar({
               )}
             </div>
           </div>
+
+          <section className="space-y-2 rounded-[var(--mf-radius-md)] border border-[var(--mf-border)] bg-[var(--mf-bg-2)]/65 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--mf-text-subtle)]">
+                  3D Mesh Source
+                </div>
+                <div className="truncate text-[11px] font-medium text-[var(--mf-text)]">
+                  {vehicle.customModelUrl
+                    ? vehicle.customModelTitle ?? 'Real 3D Model'
+                    : vehicle.archetype && vehicle.archetype !== 'hypercar'
+                      ? `Generic (${vehicle.archetype.replace(/_/g, ' ')})`
+                      : 'FORGE ARC Procedural'}
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<Box className="h-3 w-3" />}
+                onClick={() => setModelModalOpen(true)}
+              >
+                Real 3D
+              </Button>
+            </div>
+            {vehicle.customModelUrl && (
+              <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--mf-text-muted)]">
+                <span className="truncate">
+                  {vehicle.customModelOrigin === 'sketchfab'
+                    ? `Sketchfab · ${vehicle.customModelAuthor ?? ''}`
+                    : vehicle.customModelLicense ?? 'Loaded'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateVehicle({
+                      customModelUrl: undefined,
+                      customModelTitle: undefined,
+                      customModelAuthor: undefined,
+                      customModelAuthorUrl: undefined,
+                      customModelLicense: undefined,
+                      customModelLicenseUrl: undefined,
+                      customModelPageUrl: undefined,
+                      customModelOrigin: undefined,
+                      customModelViewOnly: undefined,
+                    })
+                  }
+                  className="shrink-0 underline hover:text-white cursor-pointer"
+                >
+                  Reset
+                </button>
+              </div>
+            )}
+          </section>
 
           <section className="space-y-3 border-t border-[var(--mf-border)] pt-3.5">
             <div className="flex items-center justify-between">
@@ -220,6 +287,59 @@ export function BuilderSidebar({
               accent="ember"
               onChange={(redlineRpm) => updateEngine({ redlineRpm })}
             />
+          </section>
+
+          <section className="space-y-2 rounded-[var(--mf-radius-md)] border border-[var(--mf-border)] bg-[var(--mf-bg-2)]/65 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--mf-text-subtle)]">
+                  3D Mesh Source
+                </div>
+                <div className="truncate text-[11px] font-medium text-[var(--mf-text)]">
+                  {vehicle.customModelUrl
+                    ? vehicle.customModelTitle ?? 'Real 3D Model'
+                    : vehicle.archetype && vehicle.archetype !== 'hypercar'
+                      ? `Generic (${vehicle.archetype.replace(/_/g, ' ')})`
+                      : 'FORGE ARC Procedural'}
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                leftIcon={<Box className="h-3 w-3" />}
+                onClick={() => setModelModalOpen(true)}
+              >
+                Real 3D
+              </Button>
+            </div>
+            {vehicle.customModelUrl && (
+              <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--mf-text-muted)]">
+                <span className="truncate">
+                  {vehicle.customModelOrigin === 'sketchfab'
+                    ? `Sketchfab · ${vehicle.customModelAuthor ?? ''}`
+                    : vehicle.customModelLicense ?? 'Loaded'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateVehicle({
+                      customModelUrl: undefined,
+                      customModelTitle: undefined,
+                      customModelAuthor: undefined,
+                      customModelAuthorUrl: undefined,
+                      customModelLicense: undefined,
+                      customModelLicenseUrl: undefined,
+                      customModelPageUrl: undefined,
+                      customModelOrigin: undefined,
+                      customModelViewOnly: undefined,
+                    })
+                  }
+                  className="shrink-0 underline hover:text-white cursor-pointer"
+                >
+                  Reset
+                </button>
+              </div>
+            )}
           </section>
 
           <section className="space-y-3 border-t border-[var(--mf-border)] pt-3.5">
@@ -322,6 +442,16 @@ export function BuilderSidebar({
             Click any component on the 3D chassis or select a zone below to customize paint and surface material.
           </p>
 
+          {vehicle.customModelViewOnly && (
+            <div className="flex items-start gap-2 rounded-[var(--mf-radius-md)] border border-amber-500/35 bg-amber-500/10 p-2.5 text-[11px] text-amber-300">
+              <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                <strong>View-only (CC BY-ND):</strong> Recoloring is disabled to comply with the author&apos;s No-Derivatives license.
+              </span>
+            </div>
+          )}
+
+          <div className={vehicle.customModelViewOnly ? 'pointer-events-none opacity-45' : ''}>
           <div className="grid grid-cols-2 gap-2">
             {PART_LABELS.map((p) => (
               <button
@@ -390,6 +520,7 @@ export function BuilderSidebar({
                 </button>
               ))}
             </div>
+          </div>
           </div>
         </div>
       )}
@@ -660,6 +791,11 @@ export function BuilderSidebar({
           </aside>
         </div>
       )}
+
+      <RealModelMatchModal
+        open={modelModalOpen}
+        onClose={() => setModelModalOpen(false)}
+      />
     </>
   );
 }

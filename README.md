@@ -1,6 +1,6 @@
-# Mechora
+# MechD
 
-Browser-based mechanical engineering studio for parametric engine architecture, PBR livery design, live slider-crank dyno testing, and 300+ km/h aerodynamic simulation—running 100% client-side with zero paid cloud dependencies.
+**Design - Dynamics - Dyno** — Browser-based 3D mechanical engineering platform for students featuring Parametric Sketch CAD, PBR Paint & Livery, Live Slider-Crank Dyno Testing, 300+ km/h Aerodynamic Wind Tunnel Simulation, Real Vehicle/Engine Catalog, and Problem Lab—running 100% client-side with zero paid cloud dependencies.
 
 ## Quick Start
 
@@ -17,7 +17,7 @@ npm run build
 
 ## Optional Environment Variables (`.env`)
 
-Mechora runs completely offline with `localStorage` auth and IndexedDB project persistence by default. To enable free-tier Supabase Auth, create `.env`:
+MechD runs completely offline with `localStorage` auth and IndexedDB project persistence by default. To enable free-tier Supabase Auth, create `.env`:
 
 ```env
 VITE_SUPABASE_URL=https://your-project.supabase.co
@@ -26,13 +26,13 @@ VITE_SUPABASE_ANON_KEY=your-anon-key
 
 ## Hybrid `forge-arc.glb` Replacement Pipeline
 
-By default, Mechora renders the procedural **FORGE ARC** hypercar (`src/components/models/forgeArcGeometry.ts` + `AeroVehicle.tsx`). If you author a custom Draco-compressed Blender model, place it at:
+By default, MechD renders the procedural **FORGE ARC** hypercar (`src/components/models/forgeArcGeometry.ts` + `AeroVehicle.tsx`). If you author a custom Draco-compressed Blender model, place it at:
 
 ```text
 public/models/forge-arc.glb
 ```
 
-Mechora automatically detects `/models/forge-arc.glb` and binds studio sliders to the following **morph target** or **named node** identifiers:
+MechD automatically detects `/models/forge-arc.glb` and binds studio sliders to the following **morph target** or **named node** identifiers:
 
 | Slider | Morph Target / Node Name | Value Mapping |
 | :--- | :--- | :--- |

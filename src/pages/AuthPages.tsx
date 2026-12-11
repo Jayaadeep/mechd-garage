@@ -1,5 +1,5 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   ArrowRight,
@@ -7,12 +7,13 @@ import {
   Eye,
   EyeOff,
   Github,
-  Layers,
   Mail,
   ShieldCheck,
 } from 'lucide-react';
+import { BRAND, MechDMark } from '../brand';
 import { HeroStageCanvas } from '../components/canvas/HeroStageCanvas';
 import { Badge, Button, Card, toast } from '../components/ui';
+import { validateSameOriginReturnTo } from '../lib/routeGuard';
 import { authService, isSupabaseConfigured } from '../services/authService';
 import { useAuthStore } from '../store/useAuthStore';
 
@@ -64,10 +65,8 @@ function AuthSplitShell({
         />
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-6">
           <Link to="/" className="pointer-events-auto flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-[var(--mf-radius-md)] border border-[#f97316]/40 bg-gradient-to-br from-[#f97316]/25 to-[#38bdf8]/15">
-              <Layers className="h-4 w-4 text-[#fb923c]" />
-            </div>
-            <span className="font-display text-base font-semibold">Mechora</span>
+            <MechDMark size={30} />
+            <span className="font-display text-base font-semibold">{BRAND.name}</span>
           </Link>
           <Badge tone={isSupabaseConfigured ? 'plasma' : 'neutral'}>
             {isSupabaseConfigured ? 'Cloud Auth' : 'Offline Local Auth'}
@@ -101,10 +100,8 @@ function AuthSplitShell({
         >
           <div className="flex items-center justify-between lg:hidden">
             <Link to="/" className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-[var(--mf-radius-sm)] border border-[#f97316]/40 bg-[#f97316]/15">
-                <Layers className="h-4 w-4 text-[#fb923c]" />
-              </div>
-              <span className="font-display text-sm font-semibold">Mechora</span>
+              <MechDMark size={26} />
+              <span className="font-display text-sm font-semibold">{BRAND.name}</span>
             </Link>
             <Badge tone="neutral">{isSupabaseConfigured ? 'Cloud' : 'Local'}</Badge>
           </div>
@@ -184,6 +181,8 @@ function SocialAuthButtons({ onSuccess }: { onSuccess: (onboardingDone: boolean)
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const safeReturnTo = validateSameOriginReturnTo(searchParams.get('returnTo'), '/app');
   const signIn = useAuthStore((s) => s.signIn);
   const loading = useAuthStore((s) => s.loading);
 
@@ -212,7 +211,7 @@ export function LoginPage() {
       setSuccess(true);
       toast(`Welcome back, ${session.user.name}`, 'success');
       setTimeout(() => {
-        navigate(session.user.onboardingComplete ? '/dashboard' : '/onboarding');
+        navigate(session.user.onboardingComplete ? safeReturnTo : '/onboarding');
       }, 450);
     } catch (err) {
       setError((err as Error).message);
@@ -303,11 +302,11 @@ export function LoginPage() {
           </Button>
 
           <SocialAuthButtons
-            onSuccess={(done) => navigate(done ? '/dashboard' : '/onboarding')}
+            onSuccess={(done) => navigate(done ? safeReturnTo : '/onboarding')}
           />
 
           <p className="pt-1 text-center text-xs text-[var(--mf-text-muted)]">
-            New to Mechora?{' '}
+            New to {BRAND.name}?{' '}
             <Link to="/signup" className="font-medium text-[var(--mf-plasma)] hover:underline">
               Create an account
             </Link>
@@ -520,7 +519,7 @@ export function SignupPage() {
           </Button>
 
           <SocialAuthButtons
-            onSuccess={(done) => navigate(done ? '/dashboard' : '/onboarding')}
+            onSuccess={(done) => navigate(done ? '/app' : '/onboarding')}
           />
 
           <p className="pt-1 text-center text-xs text-[var(--mf-text-muted)]">

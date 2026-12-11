@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { VehicleArchetypeId } from '../catalog/schemas';
 
 export type StudioMode = 'sketch' | 'paint' | 'dyno' | 'windtunnel';
 export type ViewSubject = 'combined' | 'engine' | 'vehicle';
@@ -41,6 +42,24 @@ export interface VehicleConfig {
   chassisMassKg: number; // 850 .. 1800
   gearProfile: GearProfile;
   targetSpeedKmh: number;
+  // Optional Catalog / Parametric Archetype bindings
+  archetype?: VehicleArchetypeId;
+  wheelbaseM?: number;
+  lengthM?: number;
+  widthM?: number;
+  heightM?: number;
+  drivetrain?: string;
+  sourceLabel?: string;
+  hasOfficialDims?: boolean;
+  customModelUrl?: string;
+  customModelTitle?: string;
+  customModelAuthor?: string;
+  customModelAuthorUrl?: string;
+  customModelLicense?: string;
+  customModelLicenseUrl?: string;
+  customModelPageUrl?: string;
+  customModelOrigin?: 'sketchfab' | 'user_local' | 'bundled_cc0';
+  customModelViewOnly?: boolean;
 }
 
 export interface TelemetryPoint {
@@ -110,6 +129,18 @@ export interface StudioState {
   audioEnabled: boolean;
   selectedPart: PaintablePartId;
 
+  // Sketch Exploded Line-Art Studio state
+  explodeProgress: number; // 0 = assembled .. 1 = exploded
+  explodePlaying: boolean;
+  explodeSpeed: 0.5 | 1 | 2;
+  sketchAutoOrbit: boolean;
+  sketchCenterlines: boolean;
+  sketchLeaders: boolean;
+  sketchFocusedPart: string | null;
+  sketchHoveredPart: string | null;
+  sketchDrawNonce: number;
+  customPartNames: Record<string, string>;
+
   engine: EngineConfig;
   vehicle: VehicleConfig;
   paint: Record<PaintablePartId, PartAppearance>;
@@ -133,6 +164,24 @@ export interface StudioState {
   setShowCfdHeatmap: (show: boolean) => void;
   setAudioEnabled: (enabled: boolean) => void;
   setSelectedPart: (part: PaintablePartId) => void;
+  setSketchState: (
+    patch: Partial<
+      Pick<
+        StudioState,
+        | 'explodeProgress'
+        | 'explodePlaying'
+        | 'explodeSpeed'
+        | 'sketchAutoOrbit'
+        | 'sketchCenterlines'
+        | 'sketchLeaders'
+        | 'sketchFocusedPart'
+        | 'sketchHoveredPart'
+      >
+    >
+  ) => void;
+  stepExplode: (delta: number) => void;
+  renameCustomPart: (partId: string, name: string) => void;
+  triggerSketchReveal: () => void;
   updateEngine: (patch: Partial<EngineConfig>) => void;
   updateVehicle: (patch: Partial<VehicleConfig>) => void;
   updatePartPaint: (part: PaintablePartId, patch: Partial<PartAppearance>) => void;
@@ -210,12 +259,23 @@ export const useStudioStore = create<StudioState>((set) => ({
   subject: 'combined',
   cameraPreset: 'iso',
   cameraNonce: 0,
-  showXray: true,
+  showXray: false,
   showDimensions: true,
   showHiddenLines: false,
   showCfdHeatmap: false,
   audioEnabled: false,
   selectedPart: 'body',
+
+  explodeProgress: 0,
+  explodePlaying: false,
+  explodeSpeed: 1,
+  sketchAutoOrbit: false,
+  sketchCenterlines: true,
+  sketchLeaders: true,
+  sketchFocusedPart: null,
+  sketchHoveredPart: null,
+  sketchDrawNonce: 1,
+  customPartNames: {},
 
   engine: {
     layout: 'v8',
@@ -262,7 +322,7 @@ export const useStudioStore = create<StudioState>((set) => ({
       } else if (mode === 'paint') {
         showXray = false;
       } else if (mode === 'sketch') {
-        showXray = true;
+        showXray = false;
       }
       return {
         mode,
@@ -270,12 +330,20 @@ export const useStudioStore = create<StudioState>((set) => ({
         showXray,
         cameraPreset: 'iso',
         cameraNonce: state.cameraNonce + 1,
+        sketchDrawNonce: mode === 'sketch' ? state.sketchDrawNonce + 1 : state.sketchDrawNonce,
+        sketchFocusedPart: null,
         simRunning: true,
         resetSimulationTrigger: state.resetSimulationTrigger + 1,
       };
     }),
 
-  setSubject: (subject) => set((state) => ({ subject, cameraNonce: state.cameraNonce + 1 })),
+  setSubject: (subject) =>
+    set((state) => ({
+      subject,
+      sketchFocusedPart: null,
+      sketchDrawNonce: state.mode === 'sketch' ? state.sketchDrawNonce + 1 : state.sketchDrawNonce,
+      cameraNonce: state.cameraNonce + 1,
+    })),
   setCameraPreset: (cameraPreset) =>
     set((state) => ({ cameraPreset, cameraNonce: state.cameraNonce + 1 })),
   setShowXray: (showXray) => set({ showXray }),
@@ -284,6 +352,18 @@ export const useStudioStore = create<StudioState>((set) => ({
   setShowCfdHeatmap: (showCfdHeatmap) => set({ showCfdHeatmap }),
   setAudioEnabled: (audioEnabled) => set({ audioEnabled }),
   setSelectedPart: (selectedPart) => set({ selectedPart }),
+  setSketchState: (patch) => set((state) => ({ ...state, ...patch })),
+  stepExplode: (delta) =>
+    set((state) => ({
+      explodePlaying: false,
+      explodeProgress: Math.min(1, Math.max(0, Number((state.explodeProgress + delta).toFixed(4)))),
+    })),
+  renameCustomPart: (partId, name) =>
+    set((state) => ({
+      customPartNames: { ...state.customPartNames, [partId]: name },
+    })),
+  triggerSketchReveal: () =>
+    set((state) => ({ sketchDrawNonce: state.sketchDrawNonce + 1 })),
 
   updateEngine: (patch) =>
     set((state) => ({

@@ -7,6 +7,7 @@ import {
   type PaintablePartId,
   useStudioStore,
 } from '../../store/useStudioStore';
+import { PAPER_COLOR_HEX, TechnicalInkEdges } from './TechnicalLineArt';
 
 let cachedCarbonTex: THREE.CanvasTexture | null = null;
 let cachedBrushedTex: THREE.CanvasTexture | null = null;
@@ -196,22 +197,21 @@ export function CadMaterial({
   if (isSketch) {
     return (
       <>
-        <meshStandardMaterial
-          key="sketch-clean"
-          color="#fafafa"
-          roughness={0.94}
-          metalness={0.0}
+        <meshBasicMaterial
+          key="sketch-paper-fill"
+          color={PAPER_COLOR_HEX}
           transparent={isTransparent}
           opacity={xrayAlpha ?? 1}
           depthWrite={!isTransparent}
           polygonOffset
-          polygonOffsetFactor={1}
-          polygonOffsetUnits={1}
+          polygonOffsetFactor={2}
+          polygonOffsetUnits={2}
           side={side}
         />
-        <Edges
-          threshold={edgeThreshold}
-          color={isTransparent ? '#475569' : '#0f172a'}
+        <TechnicalInkEdges
+          creaseAngle={edgeThreshold}
+          baseOpacity={isTransparent ? 0.45 : 1}
+          silhouetteHull={!isTransparent && !doubleSide}
         />
       </>
     );

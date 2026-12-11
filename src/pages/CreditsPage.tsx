@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Database, ExternalLink, Layers, ShieldCheck } from 'lucide-react';
+import { BRAND } from '../brand';
 import { Badge, Button, Card } from '../components/ui';
 import { getCatalogManifest } from '../catalog/catalogClient';
 import type { CatalogManifest } from '../catalog/schemas';
@@ -36,7 +37,7 @@ export function CreditsPage() {
               Data Sources, Licenses &amp; Accuracy Scope
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-[var(--mf-text-muted)]">
-              Every specification in Mechora links back to its upstream public dataset, retrieval date, and confidence level. Generated locally from{' '}
+              Every specification in {BRAND.name} links back to its upstream public dataset, retrieval date, and confidence level. Generated locally from{' '}
               <code className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-xs">/catalog/manifest.json</code>.
             </p>
           </div>

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
-import { ChevronRight, PanelLeftOpen, PanelRightOpen, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { ChevronRight, ExternalLink, PanelLeftOpen, PanelRightOpen, X } from 'lucide-react';
 import type * as THREE from 'three';
 import { Viewport3D } from './components/canvas/Viewport3D';
 import { AeroBalanceWidget } from './components/hud/AeroBalanceWidget';
@@ -9,19 +9,20 @@ import { CommandPalette } from './components/hud/CommandPalette';
 import { CompareModal } from './components/hud/CompareModal';
 import { GuidedTour } from './components/hud/GuidedTour';
 import { MultiChannelTrace } from './components/hud/MultiChannelTrace';
+import { RealModelMatchModal } from './components/hud/RealModelMatchModal';
 import { ShortcutsModal } from './components/hud/ShortcutsModal';
 import { TelemetryBar } from './components/hud/TelemetryBar';
 import { TopNav } from './components/hud/TopNav';
+import { SketchViewportOverlay } from './components/sketch/SketchViewportOverlay';
 import { Badge, Card, toast } from './components/ui';
 import { engineAudio } from './lib/engineAudio';
+import type { ViewportCaptureHandle } from './lib/exporters';
 import {
   type ProjectRecord,
   createProjectFromTemplate,
   getProjectById,
   saveProject,
 } from './services/projectStore';
-import { computeAeroMetrics } from './simulation/aeroSolver';
-import { computeDisplacementCc } from './simulation/engineMath';
 import type { WorkerInboundMessage } from './simulation/simWorker';
 import { useAuthStore } from './store/useAuthStore';
 import { type LiveTelemetry, useStudioStore } from './store/useStudioStore';
@@ -29,10 +30,10 @@ import { type LiveTelemetry, useStudioStore } from './store/useStudioStore';
 export function App() {
   const { id: routeProjectId } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
-  const userId = useAuthStore((s) => s.session?.user.id ?? 'guest');
+  const session = useAuthStore((s) => s.session);
+  const userId = session?.user.id ?? 'guest';
 
   const mode = useStudioStore((s) => s.mode);
-  const showDimensions = useStudioStore((s) => s.showDimensions);
   const showCfdHeatmap = useStudioStore((s) => s.showCfdHeatmap);
   const audioEnabled = useStudioStore((s) => s.audioEnabled);
   const simRunning = useStudioStore((s) => s.simRunning);
@@ -58,21 +59,18 @@ export function App() {
 
   const [mobileBuilderOpen, setMobileBuilderOpen] = useState(false);
   const [mobileTelemetryOpen, setMobileTelemetryOpen] = useState(false);
+  const [realModelModalOpen, setRealModelModalOpen] = useState(false);
 
   const activeRecordRef = useRef<ProjectRecord | null>(null);
   const hydratedProjectRef = useRef(false);
   const draggingDockRef = useRef<'left' | 'right' | null>(null);
 
-  const aero = useMemo(
-    () => computeAeroMetrics(vehicle, engine.redlineRpm),
-    [vehicle, engine.redlineRpm]
-  );
-  const displacementL = (computeDisplacementCc(engine) / 1000).toFixed(2);
   const isSketch = mode === 'sketch';
 
   const workerRef = useRef<Worker | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const captureRef = useRef<ViewportCaptureHandle | null>(null);
 
   // Global keyboard shortcuts (Cmd/Ctrl+K, Undo/Redo, 1-4 modes, [, ], Space, ?)
   useEffect(() => {
@@ -107,7 +105,7 @@ export function App() {
         setShellState({ rightPanelCollapsed: !useStudioStore.getState().rightPanelCollapsed });
       } else if (e.key === '?') {
         setShellState({ shortcutsOpen: !useStudioStore.getState().shortcutsOpen });
-      } else if (e.code === 'Space') {
+      } else if (e.code === 'Space' && useStudioStore.getState().mode !== 'sketch') {
         e.preventDefault();
         setSimRunning(!useStudioStore.getState().simRunning);
       }
@@ -297,6 +295,7 @@ export function App() {
     >
       <TopNav
         sceneRef={sceneRef}
+        captureRef={captureRef}
         onToggleMobileBuilder={() => {
           setMobileTelemetryOpen(false);
           setMobileBuilderOpen((v) => !v);
@@ -306,6 +305,26 @@ export function App() {
           setMobileTelemetryOpen((v) => !v);
         }}
       />
+
+      {(!session || session.user.provider === 'demo') && (
+        <div className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--mf-border)] bg-[var(--mf-bg-2)]/95 px-4 py-1.5 text-[11px] text-[var(--mf-text-muted)]">
+          <span>
+            <strong className="text-[var(--mf-text)]">Guest Mode:</strong> Work is saved in your browser (IndexedDB). Create an account to save across devices.
+          </span>
+          <div className="flex items-center gap-2">
+            <Link to="/signup" className="font-semibold text-[#fb923c] hover:underline">
+              Create account
+            </Link>
+            <span>·</span>
+            <Link
+              to={`/login?returnTo=${encodeURIComponent(`/studio/${routeProjectId ?? 'default'}`)}`}
+              className="text-[var(--mf-plasma)] hover:underline"
+            >
+              Sign in
+            </Link>
+          </div>
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <BuilderSidebar
@@ -335,91 +354,145 @@ export function App() {
             onCanvasReady={(canvas) => {
               canvasRef.current = canvas;
             }}
+            onCaptureReady={(handle) => {
+              captureRef.current = handle;
+            }}
           />
 
-          {/* Viewport Status + Dock Restore Pills */}
-          <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-2">
+          <SketchViewportOverlay />
+
+          {/* Legal Model Attribution & Generic Representation Badge */}
+          {(vehicle.customModelUrl || vehicle.sourceLabel) && (
+            <div
+              className={`pointer-events-auto absolute left-3 z-20 flex flex-wrap items-center gap-2 rounded-full px-3 py-1 text-[10px] backdrop-blur-md ${
+                isSketch
+                  ? 'bottom-3 border border-[#c5beb6] bg-[#efeae5]/90 text-[#3c3834]'
+                  : 'bottom-3 border border-[var(--mf-border)] bg-[#141312]/85 text-[#d4cfc9]'
+              }`}
+            >
+              {vehicle.customModelUrl ? (
+                vehicle.customModelOrigin === 'sketchfab' ? (
+                  <>
+                    <span className="font-semibold">Models provided by Sketchfab</span>
+                    <span>·</span>
+                    <a
+                      href={vehicle.customModelPageUrl || 'https://sketchfab.com'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-0.5 underline hover:opacity-80"
+                    >
+                      {vehicle.customModelTitle || '3D Model'}
+                      <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                    <span>by</span>
+                    <a
+                      href={vehicle.customModelAuthorUrl || 'https://sketchfab.com'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline hover:opacity-80"
+                    >
+                      {vehicle.customModelAuthor || 'Author'}
+                    </a>
+                    <span>·</span>
+                    <a
+                      href={vehicle.customModelLicenseUrl || 'https://creativecommons.org/licenses/'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded bg-black/15 px-1.5 py-0.5 font-mono"
+                    >
+                      {vehicle.customModelLicense || 'CC'}
+                    </a>
+                  </>
+                ) : (
+                  <span>
+                    {vehicle.customModelTitle || vehicle.sourceLabel || 'Loaded 3D Asset'}
+                    {vehicle.customModelAuthor ? ` · ${vehicle.customModelAuthor}` : ''}
+                    {vehicle.customModelLicense ? ` (${vehicle.customModelLicense})` : ''}
+                  </span>
+                )
+              ) : (
+                <>
+                  <span>
+                    Generic representation — dimensions from {vehicle.sourceLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRealModelModalOpen(true)}
+                    className="rounded-full bg-[#ffc7a8] px-2 py-0.5 font-semibold text-[#141312] hover:brightness-105 cursor-pointer"
+                  >
+                    Match Real 3D Car
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Viewport Status + Dock Restore Pills (non-sketch modes; sketch uses editorial top-left) */}
+          <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-2">
             {leftPanelCollapsed && (
               <button
                 type="button"
                 onClick={() => setShellState({ leftPanelCollapsed: false })}
                 aria-label="Expand builder dock"
-                className="mf-glass pointer-events-auto flex items-center gap-1 rounded-[var(--mf-radius-sm)] px-2 py-1 text-[11px] font-medium text-[var(--mf-text)] cursor-pointer"
+                className="mf-glass pointer-events-auto hidden lg:flex items-center gap-1 rounded-[var(--mf-radius-sm)] px-2 py-1 text-[11px] font-medium text-[var(--mf-text)] cursor-pointer"
               >
                 <PanelLeftOpen className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Inspector</span>
+                <span>Inspector</span>
               </button>
             )}
-            <Badge
-              tone={
-                mode === 'dyno'
-                  ? 'ember'
-                  : mode === 'windtunnel'
-                    ? 'plasma'
-                    : 'neutral'
-              }
-            >
-              {mode === 'sketch'
-                ? 'Blueprint CAD'
-                : mode === 'paint'
+            {!isSketch && (
+              <Badge
+                tone={
+                  mode === 'dyno'
+                    ? 'ember'
+                    : mode === 'windtunnel'
+                      ? 'plasma'
+                      : 'neutral'
+                }
+              >
+                {mode === 'paint'
                   ? 'Livery Studio'
                   : mode === 'dyno'
                     ? 'Power Unit Dyno'
                     : showCfdHeatmap
                       ? 'CFD Surface Pressure'
                       : 'Wind Tunnel'}
-            </Badge>
-          </div>
-
-          <div className="pointer-events-none absolute top-3 right-3 flex flex-col items-end gap-2">
-            {rightPanelCollapsed && (
-              <button
-                type="button"
-                onClick={() => setShellState({ rightPanelCollapsed: false })}
-                aria-label="Expand telemetry dock"
-                className="mf-glass pointer-events-auto flex items-center gap-1 rounded-[var(--mf-radius-sm)] px-2 py-1 text-[11px] font-medium text-[var(--mf-text)] cursor-pointer"
-              >
-                <PanelRightOpen className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Telemetry</span>
-              </button>
-            )}
-
-            {mode === 'windtunnel' && showCfdHeatmap && (
-              <Card padding="sm" className="hidden sm:block">
-                <div className="mb-1 text-[11px] font-semibold text-[var(--mf-text)]">
-                  Surface Pressure (Cp)
-                </div>
-                <div className="h-2 w-48 rounded-full bg-gradient-to-r from-[#2563eb] via-[#cbd5e1] to-[#f97316]" />
-                <div className="mt-1 flex justify-between gap-3 font-mono text-[10px] text-[var(--mf-text-muted)]">
-                  <span>Suction (-Cp)</span>
-                  <span>Stagnation (+Cp)</span>
-                </div>
-              </Card>
-            )}
-
-            {mode === 'sketch' && showDimensions && (
-              <Card padding="sm" className="hidden md:block">
-                <div className="font-display text-xs font-semibold text-[var(--mf-text)]">
-                  FORGE ARC · Blueprint Specs
-                </div>
-                <div className="mt-1 space-y-0.5 font-mono text-[11px] text-[var(--mf-text-muted)]">
-                  <div>
-                    Dims: WB 3.20 m · Track 1.95 m · H {(0.90 + vehicle.cabinRake * 0.18 + vehicle.rideHeightMm * 0.001).toFixed(2)} m
-                  </div>
-                  <div>
-                    PU: {displacementL}L {engine.layout.toUpperCase()} ({engine.boreMm}×{engine.strokeMm} mm)
-                  </div>
-                  <div>
-                    Aero: Cd {aero.cd.toFixed(3)} · Af {aero.frontalAreaM2.toFixed(2)} m² · L/D {aero.ldRatio.toFixed(2)}
-                  </div>
-                </div>
-              </Card>
+              </Badge>
             )}
           </div>
+
+          {!isSketch && (
+            <div className="pointer-events-none absolute top-3 right-3 flex flex-col items-end gap-2">
+              {rightPanelCollapsed && (
+                <button
+                  type="button"
+                  onClick={() => setShellState({ rightPanelCollapsed: false })}
+                  aria-label="Expand telemetry dock"
+                  className="mf-glass pointer-events-auto flex items-center gap-1 rounded-[var(--mf-radius-sm)] px-2 py-1 text-[11px] font-medium text-[var(--mf-text)] cursor-pointer"
+                >
+                  <PanelRightOpen className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Telemetry</span>
+                </button>
+              )}
+
+              {mode === 'windtunnel' && showCfdHeatmap && (
+                <Card padding="sm" className="hidden sm:block">
+                  <div className="mb-1 text-[11px] font-semibold text-[var(--mf-text)]">
+                    Surface Pressure (Cp)
+                  </div>
+                  <div className="h-2 w-48 rounded-full bg-gradient-to-r from-[#2563eb] via-[#cbd5e1] to-[#f97316]" />
+                  <div className="mt-1 flex justify-between gap-3 font-mono text-[10px] text-[var(--mf-text-muted)]">
+                    <span>Suction (-Cp)</span>
+                    <span>Stagnation (+Cp)</span>
+                  </div>
+                </Card>
+              )}
+            </div>
+          )}
         </main>
 
         {/* Right Dock Resize Handle */}
-        {!rightPanelCollapsed && (
+        {!isSketch && !rightPanelCollapsed && (
           <div
             role="separator"
             aria-orientation="vertical"
@@ -432,7 +505,7 @@ export function App() {
         )}
 
         {/* Desktop Telemetry Dock (Collapsible & Resizable) */}
-        {!rightPanelCollapsed && (
+        {!isSketch && !rightPanelCollapsed && (
           <aside
             style={{ width: rightPanelWidth }}
             className="mf-glass-subtle hidden h-full shrink-0 flex-col overflow-hidden border-y-0 border-r-0 lg:flex"
@@ -458,7 +531,7 @@ export function App() {
         )}
 
         {/* Mobile Telemetry Drawer */}
-        {mobileTelemetryOpen && (
+        {!isSketch && mobileTelemetryOpen && (
           <div className="fixed inset-0 z-40 flex justify-end lg:hidden">
             <div
               onClick={() => setMobileTelemetryOpen(false)}
@@ -485,13 +558,17 @@ export function App() {
         )}
       </div>
 
-      <TelemetryBar />
+      {!isSketch && <TelemetryBar />}
 
       {/* Phase 4 Overlays */}
       <CommandPalette sceneRef={sceneRef} />
       <ShortcutsModal />
       <CompareModal />
       <GuidedTour />
+      <RealModelMatchModal
+        open={realModelModalOpen}
+        onClose={() => setRealModelModalOpen(false)}
+      />
     </div>
   );
 }

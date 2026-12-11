@@ -42,6 +42,43 @@
 - Implemented `src/catalog/catalogWorker.ts` (`MiniSearch` Web Worker indexing/filtering/sorting) and `src/catalog/catalogClient.ts` (IndexedDB `mechforge_catalog_db` caching + lazy shard loader).
 - Built `/credits` (`src/pages/CreditsPage.tsx`) and added live catalog counts from `manifest.json` onto `LandingPage.tsx`.
 
+## 01 Sketch CAD Rebuild — Exploded Technical Line-Art Studio (Mechora)
+- Rebuilt `[data-theme="blueprint"]` in `src/index.css` into warm drafting greige `#E2DEDA` paper with dark ink `#4A4744`, red playhead `#D94432`, and subtle multiply paper grain.
+- Built `src/components/canvas/TechnicalLineArt.tsx` using `LineSegments2` + `LineSegmentsGeometry` + `LineMaterial` (`1.6px` contour/heavy, `1.0px` `28°` crease, `0.6px` `14°` detail, optional `GreaterDepth` `25%` occluded hidden dashed lines, backface clip-space smooth silhouette shader, dash reveal animation, cached geometry edge WeakMap, and staggered `easeOutExpo` `<ExplodedPart>` + `<TechnicalCenterline>` + `<TechnicalHatchDisc>`).
+- Wired both **FORGE ARC** car sub-assemblies (`monocoque`, `nose_blade`, `canopy`, `cockpit`, `front_wing`, `rear_wing`, `diffuser`, `engine_bay`, `gearbox`, `exhaust`, `suspension`, `brake_assembly`, `wheel_rim`, `wheel_tire`) and **Power Unit** internal parts (`block`, `oil_pan`, `crankshaft`, `flywheel`, `con_rods`, `pistons`, `cyl_head`, `camshafts`, `valves`, `intake`, `exhaust_manifold`, `turbo`), plus generic `ExplodedMeshAutoSplitter.tsx` with inline student part renaming.
+- Built `src/components/sketch/SketchViewportOverlay.tsx` with top-left editorial headline + live subject switcher (`Full Car` / `Power Unit` / `Chassis`), top-right live spec sheet title block, 60fps zero-re-render depth-scaled & collision-avoided floating part labels with hairline SVG leaders, dark bottom-right `"Mass breakdown"` card with proportional segmented bar and interactive legend, horizontal ruler explode scrubber (`Space` / arrow shortcuts), and collapsed mobile `390×844` bottom sheet.
+- Added true vector **SVG**, **4K PNG** (`Paper` and `Alpha`), and zero-dependency client-side **PDF Spec Sheet** exporters in `src/lib/exporters.ts` alongside existing STL/GLB exports.
+
+## Design Polish Pass — Warm Optical Charcoal, Copper Rim-Light & Instrument Scrubber
+- Refined `[data-theme="forged"]` (`#1d1c1b` optical charcoal, `#151514` recessed canvas, `#222120` instrument cards, `#f6f4f2` ink, `#ffc7a8` copper rim-light reflections in `Viewport3D.tsx` and `HeroStageCanvas.tsx`) and `[data-theme="blueprint"]` (`#dfd9d4` archival stone paper, `#2c2825` crisp ink, `#ff4b4b` needle playhead).
+- Upgraded `SketchViewportOverlay.tsx` floating part callouts to borderless micro-chips with `45°` chamfered SVG leader polylines, and stacked the dark `Mass breakdown` card (`3`-column legend) cleanly above a `57`-tick hairline ruler scrubber at bottom-right so the entire center/bottom stage breathes cleanly.
+
+## Catalog Phase 2 — Preloaded 353 Top Car Designs, CC0 3D Kits & `/catalog/cars` Browser
+- Downloaded **11 verified CC0 / MIT game-style `.glb` models** (`zuujis-cc0/free-game-assets-cars` and `KenneyNL/Starter-Kit-Racing`) into `public/models/cc0/` with license & credit metadata in `public/models/cc0/models.json`, synced to `manifest.json` and `ATTRIBUTIONS.md`.
+- Built `scripts/build-top-designs.ts` generating **353 preloaded Top Car Designs** (`public/catalog/top_designs.json`, spanning all 41 archetypes & 10 eras) directly from FuelEconomy.gov + Wikidata `Q3231690` + NHTSA public specs, each pre-mapped with engine, aerodynamic, chassis dimension, suspension, and trademark-free paint configurations.
+- Built multi-archetype parametric 3D generator (`src/components/models/archetypeGeometry.ts` + `src/components/models/ArchetypeVehicle.tsx`) rendering class-accurate lofted silhouettes & wheel arrangements across all 41 vehicle archetypes with **all 14 exploded car parts and 12 internal engine parts** included cleanly, plus bundled CC0 GLB support via `ExplodedMeshAutoSplitter`.
+- Upgraded Dashboard **New Build** modal (`src/pages/DashboardPage.tsx`) to default to the **353 Preloaded Top Car Designs** (searchable, categorized, with random top car selector), alongside Quick Studio Templates (`4`) and CC0 3D Kits (`11`).
+- Built `/catalog/cars` (`src/pages/CarCatalogPage.tsx`) with virtualized `react-window` 60fps browsing across **27,374 vehicles**, Web Worker `MiniSearch` & facet filtering, Favorites, SI/Imperial toggle, `"Compare up to 4"` modal, and one-click `"Open 3D"` studio launch.
+
+## Catalog Phase 3 — Real 3D Model Library & Click-to-Inspect Sketch Studio
+- Fixed Sketch CAD default state: changed `explodeProgress` default from `0.62` to `0` (`useStudioStore.ts`) so cars load cleanly assembled, hid cluttered floating callouts until exploded or clicked (`SketchViewportOverlay.tsx`), and enabled smooth **single-part click pull-out** (`TechnicalLineArt.tsx`: clicking any individual car/engine part slides out and labels only that clicked component, while keeping everything else assembled).
+- Built `src/services/sketchfabService.ts` integrating the official **Sketchfab Data API v3 + Download API** (`licenses=cc0,by,by-sa`, NC excluded, `viewOnly` enforced on `CC-BY-ND`, end-user OAuth2 / personal API token stored locally, GLB assets cached privately in IndexedDB, never bundled in repo).
+- Built `src/services/localModelStore.ts` + `src/components/models/LoadedRealVehicle.tsx` supporting real GLB/GLTF (with Draco decoding), STL, and OBJ models from Sketchfab or private browser drag-and-drop CAD files (`IndexedDB`), with auto-centering, ground alignment, length scaling, wheel spin detection, Paint tinting lock on `CC-BY-ND`, and single-part Sketch explosion.
+- Built `/catalog/models` (`src/pages/ModelsCatalogPage.tsx`) and `src/components/hud/RealModelMatchModal.tsx` (wired into Studio `BuilderSidebar.tsx`, `CarCatalogPage.tsx` `"Real 3D"` quick links, `DashboardPage.tsx`, and visible `"Models provided by Sketchfab"` + author/license attribution badge in `App.tsx`).
+
+## MechD Rename & Information Architecture (Phase A + Phase B)
+- **Phase A (Safe Rename to MechD)**:
+  - Created `src/brand.ts` as single source of truth (`MechD`, tagline `Design - Dynamics - Dyno`, `mechd.app`, `support@mechd.app`, Forged Light colors, `<MechDMark />` & `<MechDWordmark />`).
+  - Added static light/dark SVG favicons (`public/favicon.svg`, `public/favicon-dark.svg`) and `public/manifest.webmanifest`.
+  - Replaced all product strings, titles, package metadata, export filenames, PDF/SVG title blocks, and documentation references while keeping `"FORGE ARC"` as the hero car name.
+  - Built `src/services/storageMigration.ts` migrating legacy `localStorage` and IndexedDB stores safely on boot into `mechd_*` keys with backup flags.
+- **Phase B (Information Architecture & Guest/Account Routing)**:
+  - Updated `src/RouterApp.tsx` with lazy-loaded public (`/`, `/catalog/*`, `/lab`, `/credits`, `/about`, `/privacy`, `/terms`, `/help`, `/offline`), auth (`/signup`, `/login`, `/forgot`, `/reset`, `/verify-email`, `/auth/callback`, `/onboarding`), and app routes (`/studio/:projectId` Guest-allowed, `/app`, `/app/projects`, `/app/lab/progress`, `/app/settings`).
+  - Added `validateSameOriginReturnTo` (`src/lib/routeGuard.ts`), Guest Mode Studio banner (`src/App.tsx`), 404/ErrorBoundary/OfflineBanner recovery (`src/pages/SystemPages.tsx`), public Engine Catalog (`/catalog/engines`), Open Problem Lab (`/lab`), Draft Legal/Help pages (`src/pages/PublicInfoPages.tsx`), and `SITEMAP.md`.
+
+
+
+
 
 
 

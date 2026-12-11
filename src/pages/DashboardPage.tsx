@@ -3,24 +3,36 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   ArrowUpRight,
+  Box,
+  Car,
   ChevronDown,
   Copy,
+  Database,
   Download,
   Edit3,
-  Layers,
   LogOut,
   Plus,
   Search,
+  Shuffle,
   Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
+import { BRAND, MechDMark } from '../brand';
+import {
+  type TopDesignPreset,
+  getBundledCc0Models,
+  getTopDesigns,
+} from '../catalog/catalogClient';
+import type { ModelAsset } from '../catalog/schemas';
 import { Badge, Button, Card, Modal, Skeleton, toast } from '../components/ui';
 import {
   PROJECT_TEMPLATES,
   type ProjectRecord,
   type ProjectTemplateId,
+  createProjectFromBundledModel,
   createProjectFromTemplate,
+  createProjectFromTopDesign,
   deleteProject,
   exportProjectJson,
   saveProject,
@@ -101,7 +113,7 @@ function AnimatedEmptyState({ onNewBuild }: { onNewBuild: () => void }) {
       </motion.svg>
       <h3 className="font-display text-lg font-semibold">No builds found</h3>
       <p className="mt-1 text-xs leading-relaxed text-[var(--mf-text-muted)]">
-        Start from an engineering template or import a `.mechora.json` project file.
+        Start from an engineering template or import a `{BRAND.projectExt}` project file.
       </p>
       <Button
         variant="ember"
@@ -127,6 +139,13 @@ export function DashboardPage() {
   const [sortBy, setSortBy] = useState<SortOption>('updated');
 
   const [newModalOpen, setNewModalOpen] = useState(false);
+  const [newBuildTab, setNewBuildTab] = useState<'top' | 'templates' | 'cc0'>('top');
+  const [topDesigns, setTopDesigns] = useState<TopDesignPreset[]>([]);
+  const [cc0Models, setCc0Models] = useState<ModelAsset[]>([]);
+  const [topSearch, setTopSearch] = useState('');
+  const [topCategory, setTopCategory] = useState<string>('All');
+  const [selectedTopId, setSelectedTopId] = useState<string | null>(null);
+  const [selectedCc0Id, setSelectedCc0Id] = useState<string | null>(null);
   const [selectedTpl, setSelectedTpl] = useState<ProjectTemplateId>('track_hypercar');
   const [newName, setNewName] = useState('');
 
@@ -149,6 +168,43 @@ export function DashboardPage() {
     };
   }, [userId]);
 
+  // Preload 353 Top Car Designs + 11 Bundled CC0/MIT Models cleanly
+  useEffect(() => {
+    let active = true;
+    void getTopDesigns()
+      .then((list) => {
+        if (!active) return;
+        setTopDesigns(list);
+        if (list.length > 0) setSelectedTopId(list[0].id);
+      })
+      .catch(() => {});
+    void getBundledCc0Models()
+      .then((list) => {
+        if (!active) return;
+        setCc0Models(list);
+        if (list.length > 0) setSelectedCc0Id(list[0].id);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filteredTopDesigns = useMemo(() => {
+    const q = topSearch.trim().toLowerCase();
+    return topDesigns.filter((d) => {
+      if (topCategory !== 'All' && d.category !== topCategory) return false;
+      if (!q) return true;
+      return (
+        d.name.toLowerCase().includes(q) ||
+        d.make.toLowerCase().includes(q) ||
+        d.model.toLowerCase().includes(q) ||
+        d.bodyClass.toLowerCase().includes(q) ||
+        d.country.toLowerCase().includes(q)
+      );
+    });
+  }, [topDesigns, topSearch, topCategory]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = q
@@ -170,7 +226,19 @@ export function DashboardPage() {
   }, [projects, search, sortBy]);
 
   const handleCreate = async () => {
-    const created = await createProjectFromTemplate(userId, selectedTpl, newName);
+    let created: ProjectRecord;
+    if (newBuildTab === 'top' && topDesigns.length > 0) {
+      const preset =
+        topDesigns.find((d) => d.id === selectedTopId) ??
+        filteredTopDesigns[0] ??
+        topDesigns[0];
+      created = await createProjectFromTopDesign(userId, preset, newName);
+    } else if (newBuildTab === 'cc0' && cc0Models.length > 0) {
+      const mod = cc0Models.find((m) => m.id === selectedCc0Id) ?? cc0Models[0];
+      created = await createProjectFromBundledModel(userId, mod, newName);
+    } else {
+      created = await createProjectFromTemplate(userId, selectedTpl, newName);
+    }
     setProjects((prev) => [created, ...prev]);
     setNewModalOpen(false);
     setNewName('');
@@ -213,7 +281,7 @@ export function DashboardPage() {
       const text = await file.text();
       const parsed = JSON.parse(text) as Partial<ProjectRecord>;
       if (!parsed.engine || !parsed.vehicle || !parsed.paint) {
-        throw new Error('Invalid Mechora project JSON.');
+        throw new Error(`Invalid ${BRAND.name} project JSON.`);
       }
       const now = new Date().toISOString();
       const imported = await saveProject({
@@ -246,11 +314,9 @@ export function DashboardPage() {
       <header className="mf-glass-subtle sticky top-0 z-20 border-x-0 border-t-0 px-5 py-3">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-[var(--mf-radius-md)] border border-[#f97316]/40 bg-gradient-to-br from-[#f97316]/25 to-[#38bdf8]/15">
-              <Layers className="h-4 w-4 text-[#fb923c]" />
-            </div>
+            <MechDMark size={32} />
             <div>
-              <div className="font-display text-sm font-semibold">Mechora Garage</div>
+              <div className="font-display text-sm font-semibold">{BRAND.name} Garage</div>
               <div className="text-[11px] text-[var(--mf-text-muted)]">
                 {session?.user.name} · {session?.user.role}
               </div>
@@ -265,6 +331,24 @@ export function DashboardPage() {
               onChange={handleImportJson}
               className="hidden"
             />
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Database className="h-3.5 w-3.5" />}
+              onClick={() => navigate('/catalog/cars')}
+            >
+              <span className="hidden md:inline">27,374 Cars Catalog</span>
+              <span className="md:hidden">Catalog</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Box className="h-3.5 w-3.5" />}
+              onClick={() => navigate('/catalog/models')}
+            >
+              <span className="hidden md:inline">Real 3D Models</span>
+              <span className="md:hidden">3D Models</span>
+            </Button>
             <Button
               variant="secondary"
               size="sm"
@@ -448,57 +532,236 @@ export function DashboardPage() {
         )}
       </main>
 
-      {/* New Build Template Modal */}
+      {/* New Build Template & Top 350+ Cars Modal */}
       <Modal
         open={newModalOpen}
         onClose={() => setNewModalOpen(false)}
         title="New Engineering Build"
-        subtitle="Pick a starting architecture to customize in Mechora Studio."
-        maxWidth="max-w-xl"
+        subtitle={`Preloaded with ${topDesigns.length.toLocaleString()} top car designs (all parts included) + ${cc0Models.length} CC0/MIT 3D models.`}
+        maxWidth="max-w-3xl"
       >
         <div className="space-y-4">
+          {/* Source Mode Tabs */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--mf-border)] pb-3">
+            <div className="inline-flex rounded-[var(--mf-radius-md)] border border-[var(--mf-border)] bg-[var(--mf-bg-1)] p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setNewBuildTab('top')}
+                className={`rounded-[var(--mf-radius-sm)] px-3 py-1.5 font-medium transition-colors cursor-pointer ${
+                  newBuildTab === 'top'
+                    ? 'bg-[#ff7d36] text-white'
+                    : 'text-[var(--mf-text-muted)] hover:text-[var(--mf-text)]'
+                }`}
+              >
+                Top Car Designs ({topDesigns.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewBuildTab('templates')}
+                className={`rounded-[var(--mf-radius-sm)] px-3 py-1.5 font-medium transition-colors cursor-pointer ${
+                  newBuildTab === 'templates'
+                    ? 'bg-[#ff7d36] text-white'
+                    : 'text-[var(--mf-text-muted)] hover:text-[var(--mf-text)]'
+                }`}
+              >
+                Quick Templates ({PROJECT_TEMPLATES.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewBuildTab('cc0')}
+                className={`rounded-[var(--mf-radius-sm)] px-3 py-1.5 font-medium transition-colors cursor-pointer ${
+                  newBuildTab === 'cc0'
+                    ? 'bg-[#ff7d36] text-white'
+                    : 'text-[var(--mf-text-muted)] hover:text-[var(--mf-text)]'
+                }`}
+              >
+                CC0 3D Kits ({cc0Models.length})
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setNewModalOpen(false);
+                navigate('/catalog/cars');
+              }}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--mf-plasma)] hover:underline cursor-pointer"
+            >
+              <Car className="h-3.5 w-3.5" />
+              Browse Full 27,374 Vehicle Catalog →
+            </button>
+          </div>
+
           <div className="space-y-1.5">
             <label htmlFor="new-build-name" className="text-xs font-medium text-[var(--mf-text-muted)]">
-              Project Name (optional)
+              Project Name (optional — defaults to selected car)
             </label>
             <input
               id="new-build-name"
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g. Aero Wedge MK-II"
+              placeholder="e.g. Custom Twin-Turbo Setup"
               className="h-9 w-full rounded-[var(--mf-radius-md)] border border-[var(--mf-border-strong)] bg-[var(--mf-bg-1)] px-3 text-sm text-[var(--mf-text)]"
             />
           </div>
 
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {PROJECT_TEMPLATES.map((tpl) => {
-              const active = selectedTpl === tpl.id;
-              return (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => setSelectedTpl(tpl.id)}
-                  className={`rounded-[var(--mf-radius-md)] border p-3 text-left transition-all cursor-pointer ${
-                    active
-                      ? 'border-[#f97316] bg-[#f97316]/12'
-                      : 'border-[var(--mf-border)] bg-[var(--mf-bg-1)] hover:border-[var(--mf-border-strong)]'
-                  }`}
+          {newBuildTab === 'top' && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--mf-text-subtle)]" />
+                  <input
+                    type="search"
+                    value={topSearch}
+                    onChange={(e) => setTopSearch(e.target.value)}
+                    placeholder="Search 353 preloaded cars (e.g. 911, Supra, Mustang, F1, Benz, SUV)..."
+                    className="h-9 w-full rounded-[var(--mf-radius-md)] border border-[var(--mf-border-strong)] bg-[var(--mf-bg-1)] pr-3 pl-8 text-xs text-[var(--mf-text)]"
+                  />
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<Shuffle className="h-3.5 w-3.5" />}
+                  onClick={() => {
+                    if (filteredTopDesigns.length === 0) return;
+                    const pick =
+                      filteredTopDesigns[Math.floor(Math.random() * filteredTopDesigns.length)];
+                    setSelectedTopId(pick.id);
+                    toast(`Selected ${pick.name}`, 'info');
+                  }}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-display text-sm font-semibold">{tpl.name}</span>
-                    <span
-                      className="h-3 w-3 rounded-full border border-white/25"
-                      style={{ backgroundColor: tpl.paint.body.color }}
-                    />
+                  Random Default
+                </Button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'All',
+                  'Hypercar & Race',
+                  'Sports & JDM',
+                  'Classic & Muscle',
+                  'Everyday & SUV',
+                  'EV & Future',
+                  'Utility & 2-Wheel',
+                ].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setTopCategory(cat)}
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                      topCategory === cat
+                        ? 'border-[#ff7d36] bg-[#ff7d36]/15 text-[var(--mf-text)]'
+                        : 'border-[var(--mf-border)] bg-[var(--mf-bg-1)] text-[var(--mf-text-muted)] hover:text-[var(--mf-text)]'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid max-h-[300px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                {filteredTopDesigns.map((preset) => {
+                  const active = selectedTopId === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setSelectedTopId(preset.id)}
+                      className={`rounded-[var(--mf-radius-md)] border p-2.5 text-left transition-all cursor-pointer ${
+                        active
+                          ? 'border-[#ff7d36] bg-[#ff7d36]/12'
+                          : 'border-[var(--mf-border)] bg-[var(--mf-bg-1)] hover:border-[var(--mf-border-strong)]'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="font-display text-xs font-semibold leading-snug text-[var(--mf-text)]">
+                          {preset.name}
+                        </span>
+                        <span className="shrink-0 rounded bg-white/8 px-1.5 py-0.5 font-mono text-[9px] text-[var(--mf-text-muted)]">
+                          {preset.hasOfficialDims ? 'Official' : 'Est.'}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-[var(--mf-text-muted)]">
+                        <span>{preset.bodyClass}</span>
+                        <span>·</span>
+                        <span>{preset.engineSummary}</span>
+                        <span>·</span>
+                        <span>{preset.vehicle.chassisMassKg} kg</span>
+                      </div>
+                      <div className="mt-1 text-[10px] text-[var(--mf-text-subtle)]">
+                        WB {preset.dims.wheelbaseM}m · {preset.dims.lengthM}×{preset.dims.widthM}m · Generic + all 14 exploded parts
+                      </div>
+                    </button>
+                  );
+                })}
+                {filteredTopDesigns.length === 0 && (
+                  <div className="col-span-2 py-8 text-center text-xs text-[var(--mf-text-muted)]">
+                    No preloaded top cars matched &ldquo;{topSearch}&rdquo;. Try browsing all 27,374 vehicles in the Catalog.
                   </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-[var(--mf-text-muted)]">
-                    {tpl.tagline}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {newBuildTab === 'templates' && (
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {PROJECT_TEMPLATES.map((tpl) => {
+                const active = selectedTpl === tpl.id;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => setSelectedTpl(tpl.id)}
+                    className={`rounded-[var(--mf-radius-md)] border p-3 text-left transition-all cursor-pointer ${
+                      active
+                        ? 'border-[#ff7d36] bg-[#ff7d36]/12'
+                        : 'border-[var(--mf-border)] bg-[var(--mf-bg-1)] hover:border-[var(--mf-border-strong)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-display text-sm font-semibold">{tpl.name}</span>
+                      <span
+                        className="h-3 w-3 rounded-full border border-white/25"
+                        style={{ backgroundColor: tpl.paint.body.color }}
+                      />
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[var(--mf-text-muted)]">
+                      {tpl.tagline}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {newBuildTab === 'cc0' && (
+            <div className="grid max-h-[300px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+              {cc0Models.map((mod) => {
+                const active = selectedCc0Id === mod.id;
+                return (
+                  <button
+                    key={mod.id}
+                    type="button"
+                    onClick={() => setSelectedCc0Id(mod.id)}
+                    className={`rounded-[var(--mf-radius-md)] border p-3 text-left transition-all cursor-pointer ${
+                      active
+                        ? 'border-[#ff7d36] bg-[#ff7d36]/12'
+                        : 'border-[var(--mf-border)] bg-[var(--mf-bg-1)] hover:border-[var(--mf-border-strong)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display text-xs font-semibold">{mod.name}</span>
+                      <Badge tone="plasma">{mod.license}</Badge>
+                    </div>
+                    <p className="mt-1 text-[10px] text-[var(--mf-text-muted)]">
+                      {mod.creditText} · Auto-split mesh in Sketch CAD
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="ghost" onClick={() => setNewModalOpen(false)}>

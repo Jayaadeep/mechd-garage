@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Sparkles, X } from 'lucide-react';
+import { BRAND } from '../../brand';
 import { useStudioStore } from '../../store/useStudioStore';
 import { Badge, Button, Card, Kbd } from '../ui';
 
-const TOUR_KEY = 'mf_tour_seen_v1';
+const TOUR_KEY = BRAND.storageKeys.tourDismissed;
 
 const STEPS = [
   {

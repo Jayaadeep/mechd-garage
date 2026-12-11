@@ -11,6 +11,7 @@ import {
   Sparkles,
   Wrench,
 } from 'lucide-react';
+import { BRAND } from '../brand';
 import { Badge, Button, Card, toast } from '../components/ui';
 import type {
   EngineerRole,
@@ -150,7 +151,7 @@ export function OnboardingPage() {
                 <div>
                   <Badge tone="ember">Step 1 of 3</Badge>
                   <h1 className="mt-2 font-display text-2xl font-semibold">
-                    How will you use Mechora?
+                    How will you use {BRAND.name}?
                   </h1>
                 </div>
                 <div className="space-y-2.5">

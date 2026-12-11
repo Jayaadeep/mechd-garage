@@ -4,11 +4,11 @@ import { motion } from 'motion/react';
 import {
   ArrowRight,
   Flame,
-  Layers,
   Paintbrush,
   PencilRuler,
   Wind,
 } from 'lucide-react';
+import { MechDWordmark } from '../brand';
 import { HeroStageCanvas, type HeroStageMode } from '../components/canvas/HeroStageCanvas';
 import { Badge, Button, Card } from '../components/ui';
 import { getCatalogManifest } from '../catalog/catalogClient';
@@ -141,27 +141,23 @@ export function LandingPage() {
       {/* Top Navbar */}
       <header className="mf-glass fixed inset-x-0 top-0 z-30 border-x-0 border-t-0">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-3">
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-[var(--mf-radius-md)] border border-[#f97316]/40 bg-gradient-to-br from-[#f97316]/25 to-[#38bdf8]/15">
-              <Layers className="h-4 w-4 text-[#fb923c]" />
-            </div>
-            <span className="font-display text-base font-semibold tracking-tight">
-              Mechora
-            </span>
+          <Link to="/" className="flex items-center">
+            <MechDWordmark showTagline />
           </Link>
 
-          <div className="hidden md:flex items-center gap-6 text-xs font-medium text-[var(--mf-text-muted)]">
-            <a href="#sketch" className="hover:text-[var(--mf-text)]">Sketch CAD</a>
-            <a href="#paint" className="hover:text-[var(--mf-text)]">Paint & Livery</a>
-            <a href="#dyno" className="hover:text-[var(--mf-text)]">PU Dyno</a>
-            <a href="#aero" className="hover:text-[var(--mf-text)]">Aero 300</a>
-            <Link to="/credits" className="hover:text-[var(--mf-text)]">Data &amp; Credits</Link>
+          <div className="hidden md:flex items-center gap-5 text-xs font-medium text-[var(--mf-text-muted)]">
+            <Link to="/studio/default" className="hover:text-[var(--mf-text)]">Studio</Link>
+            <Link to="/catalog/cars" className="hover:text-[var(--mf-text)]">Cars</Link>
+            <Link to="/catalog/engines" className="hover:text-[var(--mf-text)]">Engines</Link>
+            <Link to="/catalog/models" className="hover:text-[var(--mf-text)]">3D Models</Link>
+            <Link to="/lab" className="hover:text-[var(--mf-text)]">Problem Lab</Link>
+            <Link to="/credits" className="hover:text-[var(--mf-text)]">Credits</Link>
           </div>
 
           <div className="flex items-center gap-2.5">
             {session ? (
-              <Button variant="ember" size="sm" onClick={() => navigate('/dashboard')}>
-                Open Dashboard
+              <Button variant="ember" size="sm" onClick={() => navigate('/app')}>
+                Open App
               </Button>
             ) : (
               <>
@@ -190,8 +186,8 @@ export function LandingPage() {
           style={{
             background:
               activeStage === 'sketch'
-                ? 'radial-gradient(circle at 65% 45%, transparent 25%, rgba(245,247,250,0.72) 85%)'
-                : 'radial-gradient(circle at 65% 45%, transparent 22%, rgba(7,9,12,0.82) 82%)',
+                ? 'radial-gradient(circle at 65% 45%, transparent 25%, rgba(223,217,212,0.74) 85%)'
+                : 'radial-gradient(circle at 65% 45%, transparent 22%, rgba(21,21,20,0.82) 82%)',
           }}
         />
       </div>
@@ -226,16 +222,16 @@ export function LandingPage() {
                 variant="ember"
                 size="lg"
                 rightIcon={<ArrowRight className="h-4 w-4" />}
-                onClick={handleStart}
+                onClick={() => navigate('/studio/default')}
               >
-                Start building
+                Enter Studio (Guest)
               </Button>
               <Button
                 variant="secondary"
                 size="lg"
-                onClick={() => navigate('/login')}
+                onClick={handleStart}
               >
-                Sign in to workspace
+                Create free account
               </Button>
             </div>
 
@@ -336,6 +332,21 @@ export function LandingPage() {
             </section>
           );
         })}
+        {/* Public Footer */}
+        <footer className="border-t border-[var(--mf-border)] bg-[var(--mf-bg-1)]/90 px-6 py-8 backdrop-blur-md">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 text-xs text-[var(--mf-text-muted)]">
+            <div className="flex items-center gap-3">
+              <MechDWordmark size="sm" showTagline />
+            </div>
+            <div className="flex flex-wrap items-center gap-5">
+              <Link to="/about" className="hover:text-[var(--mf-text)]">About</Link>
+              <Link to="/privacy" className="hover:text-[var(--mf-text)]">Privacy</Link>
+              <Link to="/terms" className="hover:text-[var(--mf-text)]">Terms</Link>
+              <Link to="/credits" className="hover:text-[var(--mf-text)]">Credits</Link>
+              <Link to="/help" className="hover:text-[var(--mf-text)]">Help</Link>
+            </div>
+          </div>
+        </footer>
       </main>
     </div>
   );

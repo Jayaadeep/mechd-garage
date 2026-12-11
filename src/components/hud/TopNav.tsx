@@ -1,14 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Box,
   Command,
   Download,
   Eye,
+  FileCode2,
+  FileText,
   Flame,
   GitCompare,
   HelpCircle,
-  LayoutGrid,
+  Image as ImageIcon,
   Paintbrush,
   PencilRuler,
   Redo2,
@@ -21,8 +23,19 @@ import {
   Wind,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { BRAND, MechDMark } from '../../brand';
 import type * as THREE from 'three';
-import { exportSceneToGltf, exportSceneToStl } from '../../lib/exporters';
+import { computeAeroMetrics } from '../../simulation/aeroSolver';
+import { computeDisplacementCc, computeEnginePerformance } from '../../simulation/engineMath';
+import { computeAssemblyMassBreakdown } from '../sketch/explodedCatalog';
+import {
+  exportSceneToGltf,
+  exportSceneToStl,
+  exportSketchPdfSheet,
+  exportSketchToSvg,
+  exportViewportPng4k,
+  type ViewportCaptureHandle,
+} from '../../lib/exporters';
 import { useAuthStore } from '../../store/useAuthStore';
 import {
   type StudioMode,
@@ -40,10 +53,12 @@ const MODE_OPTIONS: { id: StudioMode; label: string; icon: typeof PencilRuler }[
 
 export function TopNav({
   sceneRef,
+  captureRef,
   onToggleMobileBuilder,
   onToggleMobileTelemetry,
 }: {
   sceneRef: React.RefObject<THREE.Scene | null>;
+  captureRef?: React.RefObject<ViewportCaptureHandle | null>;
   onToggleMobileBuilder: () => void;
   onToggleMobileTelemetry: () => void;
 }) {
@@ -71,6 +86,25 @@ export function TopNav({
 
   const user = useAuthStore((s) => s.session?.user);
   const [exportOpen, setExportOpen] = useState(false);
+  const exportWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (exportWrapRef.current && !exportWrapRef.current.contains(e.target as Node)) {
+        setExportOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExportOpen(false);
+    };
+    window.addEventListener('mousedown', onDocDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDocDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [exportOpen]);
 
   const handleShare = async () => {
     try {
@@ -96,11 +130,14 @@ export function TopNav({
         </div>
 
         <Link
-          to="/dashboard"
-          title="Back to Garage Dashboard"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--mf-radius-md)] border border-[#f97316]/40 bg-gradient-to-br from-[#f97316]/25 to-[#38bdf8]/15 hover:brightness-110"
+          to="/app"
+          title={`${BRAND.name} Workspace`}
+          className="flex items-center gap-2 shrink-0 hover:brightness-110"
         >
-          <LayoutGrid className="h-4 w-4 text-[#fb923c]" />
+          <MechDMark size={30} />
+          <span className="hidden xl:inline font-display text-sm font-bold tracking-tight text-[var(--mf-text)]">
+            {BRAND.name}
+          </span>
         </Link>
 
         <div className="hidden min-w-0 sm:flex items-center gap-2">
@@ -158,7 +195,7 @@ export function TopNav({
       {/* Right: Subject, Context Tools, Command Palette, Compare, Export, Share, Avatar */}
       <div className="flex shrink-0 items-center gap-1.5">
         {(mode === 'sketch' || mode === 'paint') && (
-          <div className="hidden xl:block">
+          <div className="hidden md:block">
             <SegmentedControl
               layoutId="subject-pill"
               size="sm"
@@ -231,7 +268,7 @@ export function TopNav({
         </button>
 
         {/* Export Dropdown */}
-        <div className="relative hidden sm:block">
+        <div ref={exportWrapRef} className="relative hidden sm:block">
           <Button
             variant="plasma"
             size="sm"
@@ -241,7 +278,102 @@ export function TopNav({
             Export
           </Button>
           {exportOpen && (
-            <div className="mf-glass absolute top-full right-0 z-50 mt-1.5 w-44 rounded-[var(--mf-radius-md)] p-1.5 text-xs">
+            <div className="mf-glass absolute top-full right-0 z-50 mt-1.5 w-56 rounded-[var(--mf-radius-md)] p-1.5 text-xs">
+              {captureRef?.current && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportOpen(false);
+                      const handle = captureRef.current;
+                      if (!handle) return;
+                      const perf = computeEnginePerformance(engine);
+                      const aero = computeAeroMetrics(vehicle, engine.redlineRpm);
+                      const isEng = subject === 'engine';
+                      const bd = computeAssemblyMassBreakdown(isEng, engine, vehicle);
+                      const hM = 0.9 + vehicle.cabinRake * 0.18 + vehicle.rideHeightMm * 0.001;
+                      exportSketchToSvg(handle, {
+                        projectName,
+                        assemblyTitle: isEng
+                          ? `${engine.layout.toUpperCase()} Power Unit`
+                          : 'FORGE ARC · Exploded',
+                        subtitle: isEng
+                          ? `${(computeDisplacementCc(engine) / 1000).toFixed(2)} L · ${engine.boreMm}x${engine.strokeMm} mm`
+                          : `${Math.round(perf.peakPowerHp)} HP · WB 3.20 m · Carbon Monocoque`,
+                        dimsLine: `WB 3.20 m | Track 1.95 m | H ${hM.toFixed(2)} m | Wing 1.90 m`,
+                        puLine: `PU ${(computeDisplacementCc(engine) / 1000).toFixed(2)}L ${engine.layout.toUpperCase()} (${engine.boreMm}x${engine.strokeMm}mm) ${Math.round(perf.peakPowerHp)}HP`,
+                        aeroLine: `Aero Cd ${aero.cd.toFixed(3)} | Af ${aero.frontalAreaM2.toFixed(2)}m2 | L/D ${aero.ldRatio.toFixed(2)}`,
+                        totalMassKg: bd.totalMassKg,
+                        parts: bd.items,
+                      });
+                      toast('Exported true vector SVG drawing', 'success');
+                    }}
+                    className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left hover:bg-[var(--mf-bg-3)] cursor-pointer"
+                  >
+                    <FileCode2 className="h-3.5 w-3.5 text-[#D94432]" />
+                    <span>Export SVG (Vector Lines)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportOpen(false);
+                      if (captureRef.current) {
+                        exportViewportPng4k(captureRef.current, { transparent: false });
+                        toast('Exported 4K PNG (Paper)', 'success');
+                      }
+                    }}
+                    className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left hover:bg-[var(--mf-bg-3)] cursor-pointer"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5 text-[var(--mf-text)]" />
+                    <span>Export PNG 4K (Paper)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportOpen(false);
+                      if (captureRef.current) {
+                        exportViewportPng4k(captureRef.current, { transparent: true });
+                        toast('Exported 4K PNG (Transparent)', 'success');
+                      }
+                    }}
+                    className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left hover:bg-[var(--mf-bg-3)] cursor-pointer"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5 text-[var(--mf-text-muted)]" />
+                    <span>Export PNG 4K (Alpha)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportOpen(false);
+                      const handle = captureRef.current;
+                      if (!handle) return;
+                      const perf = computeEnginePerformance(engine);
+                      const aero = computeAeroMetrics(vehicle, engine.redlineRpm);
+                      const isEng = subject === 'engine';
+                      const bd = computeAssemblyMassBreakdown(isEng, engine, vehicle);
+                      const hM = 0.9 + vehicle.cabinRake * 0.18 + vehicle.rideHeightMm * 0.001;
+                      exportSketchPdfSheet(handle, {
+                        projectName,
+                        assemblyTitle: isEng
+                          ? `${engine.layout.toUpperCase()} Power Unit`
+                          : 'FORGE ARC · Exploded',
+                        subtitle: `${projectName} · Technical Specification & Mass Breakdown`,
+                        dimsLine: `WB 3.20 m | Track 1.95 m | H ${hM.toFixed(2)} m | Wing 1.90 m`,
+                        puLine: `PU ${(computeDisplacementCc(engine) / 1000).toFixed(2)}L ${engine.layout.toUpperCase()} (${engine.boreMm}x${engine.strokeMm}mm) ${Math.round(perf.peakPowerHp)}HP`,
+                        aeroLine: `Aero Cd ${aero.cd.toFixed(3)} | Af ${aero.frontalAreaM2.toFixed(2)}m2 | L/D ${aero.ldRatio.toFixed(2)}`,
+                        totalMassKg: bd.totalMassKg,
+                        parts: bd.items,
+                      });
+                      toast('Exported PDF engineering spec sheet', 'success');
+                    }}
+                    className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left hover:bg-[var(--mf-bg-3)] cursor-pointer"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-[#D94432]" />
+                    <span>Export PDF Spec Sheet</span>
+                  </button>
+                  <div className="my-1 border-t border-[var(--mf-border)]" />
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -299,11 +431,13 @@ export function TopNav({
           </Link>
         )}
 
-        <div className="lg:hidden">
-          <IconButton label="Open telemetry dock" onClick={onToggleMobileTelemetry}>
-            <Activity className="h-4 w-4" />
-          </IconButton>
-        </div>
+        {mode !== 'sketch' && (
+          <div className="lg:hidden">
+            <IconButton label="Open telemetry dock" onClick={onToggleMobileTelemetry}>
+              <Activity className="h-4 w-4" />
+            </IconButton>
+          </div>
+        )}
       </div>
     </header>
   );

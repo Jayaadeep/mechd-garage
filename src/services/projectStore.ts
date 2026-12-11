@@ -1,9 +1,13 @@
+import { BRAND } from '../brand';
 import type {
   EngineConfig,
   PaintablePartId,
   PartAppearance,
   VehicleConfig,
 } from '../store/useStudioStore';
+import { ARCHETYPE_BASELINES } from '../catalog/archetypes';
+import type { ModelAsset, VehicleSpec } from '../catalog/schemas';
+import type { TopDesignPreset } from '../catalog/catalogClient';
 
 export type ProjectTemplateId =
   | 'track_hypercar'
@@ -169,10 +173,10 @@ export const PROJECT_TEMPLATES: ProjectTemplateSpec[] = [
   },
 ];
 
-const DB_NAME = 'mechforge_projects_db';
+const DB_NAME = BRAND.storageKeys.projectsDb;
 const DB_VERSION = 1;
 const STORE_NAME = 'projects';
-const FALLBACK_KEY = 'mf_projects_fallback_v1';
+const FALLBACK_KEY = BRAND.storageKeys.projectsFallback;
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -293,6 +297,219 @@ export async function createProjectFromTemplate(
   return saveProject(project);
 }
 
+export async function createProjectFromTopDesign(
+  userId: string,
+  preset: TopDesignPreset,
+  customName?: string
+): Promise<ProjectRecord> {
+  const now = new Date().toISOString();
+  const project: ProjectRecord = {
+    id: `proj_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    userId,
+    name: customName?.trim() || preset.name,
+    templateId: 'custom',
+    engine: structuredClone(preset.engine),
+    vehicle: structuredClone(preset.vehicle),
+    paint: structuredClone(preset.paint),
+    createdAt: now,
+    updatedAt: now,
+  };
+  return saveProject(project);
+}
+
+export async function createProjectFromCatalogVehicle(
+  userId: string,
+  spec: VehicleSpec,
+  customName?: string
+): Promise<ProjectRecord> {
+  const base = ARCHETYPE_BASELINES[spec.archetype];
+  const sum = (spec.engineSummary ?? '').toLowerCase();
+  const layout: EngineConfig['layout'] =
+    sum.includes('8') || sum.includes('10') || sum.includes('12') || spec.archetype === 'hypercar' || spec.archetype === 'supercar'
+      ? 'v8'
+      : sum.includes('6') || sum.includes('5')
+        ? 'v6'
+        : 'inline4';
+  const boreMm = layout === 'v8' ? 92 : layout === 'v6' ? 88 : 86;
+  const strokeMm = layout === 'v8' ? 82 : layout === 'v6' ? 84 : 86;
+  const aspiration: EngineConfig['aspiration'] = sum.includes('twin')
+    ? 'twin_turbo'
+    : sum.includes('turbo') || sum.includes('supercharg')
+      ? 'turbo'
+      : 'na';
+
+  const wb = spec.wheelbaseM.value ?? base.wheelbaseM;
+  const len = spec.lengthM.value ?? base.lengthM;
+  const wid = spec.widthM.value ?? base.widthM;
+  const hei = spec.heightM.value ?? base.heightM;
+  const mass = Math.round(Math.max(850, Math.min(1800, spec.curbMassKg.value ?? base.curbMassKg)));
+  const hasOfficial =
+    spec.curbMassKg.meta.confidence === 'official' ||
+    spec.wheelbaseM.meta.confidence === 'official' ||
+    spec.lengthM.meta.confidence === 'official';
+
+  const now = new Date().toISOString();
+  const yearPrefix = spec.yearStart ? `${spec.yearStart} ` : '';
+  const project: ProjectRecord = {
+    id: `proj_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    userId,
+    name: customName?.trim() || `${yearPrefix}${spec.make} ${spec.model}`.trim(),
+    templateId: 'custom',
+    engine: {
+      layout,
+      boreMm,
+      strokeMm,
+      vAngleDeg: layout === 'inline4' ? 60 : 90,
+      compressionRatio: aspiration === 'na' ? 11.2 : 10.2,
+      aspiration,
+      boostPsi: aspiration === 'twin_turbo' ? 15 : aspiration === 'turbo' ? 11 : 0,
+      redlineRpm: spec.archetype === 'hypercar' || spec.archetype === 'open_wheel' ? 8800 : 7200,
+    },
+    vehicle: {
+      noseHeight: spec.archetype === 'hypercar' || spec.archetype === 'supercar' ? 0.28 : 0.44,
+      cabinRake: spec.archetype === 'suv' || spec.archetype === 'pickup' || spec.archetype === 'hatchback' ? 0.68 : 0.42,
+      tailTaper: spec.archetype === 'hypercar' || spec.archetype === 'streamliner_1930s' ? 0.78 : 0.46,
+      rideHeightMm: spec.archetype === 'suv' || spec.archetype === 'pickup' ? 152 : 105,
+      rearWingAngleDeg: spec.archetype === 'hypercar' || spec.archetype === 'open_wheel' ? 10 : 3,
+      chassisMassKg: mass,
+      gearProfile: spec.archetype === 'hypercar' || spec.archetype === 'supercar' ? 'top_speed_300' : 'balanced',
+      targetSpeedKmh: spec.archetype === 'hypercar' ? 300 : 240,
+      archetype: spec.archetype,
+      wheelbaseM: wb,
+      lengthM: len,
+      widthM: wid,
+      heightM: hei,
+      drivetrain: spec.drivetrain,
+      sourceLabel: spec.primarySource.source,
+      hasOfficialDims: hasOfficial,
+    },
+    paint: {
+      body: { color: '#0ea5e9', finish: 'metallic' },
+      engineBlock: { color: '#94a3b8', finish: 'brushed' },
+      valveCover: { color: '#dc2626', finish: 'gloss' },
+      aeroWing: { color: '#1e293b', finish: 'carbon' },
+      wheels: { color: '#334155', finish: 'metallic' },
+      calipers: { color: '#f59e0b', finish: 'gloss' },
+    },
+    createdAt: now,
+    updatedAt: now,
+  };
+  return saveProject(project);
+}
+
+export async function createProjectFromBundledModel(
+  userId: string,
+  model: ModelAsset,
+  customName?: string
+): Promise<ProjectRecord> {
+  const baseTpl = PROJECT_TEMPLATES[3]; // blank mechanical baseline
+  const now = new Date().toISOString();
+  const project: ProjectRecord = {
+    id: `proj_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    userId,
+    name: customName?.trim() || model.name,
+    templateId: 'custom',
+    engine: structuredClone(baseTpl.engine),
+    vehicle: {
+      ...structuredClone(baseTpl.vehicle),
+      archetype: 'sedan',
+      customModelUrl: model.modelUrl,
+      customModelTitle: model.name,
+      customModelAuthor: model.author,
+      customModelAuthorUrl: model.authorUrl,
+      customModelLicense: model.license,
+      customModelLicenseUrl: model.licenseUrl,
+      customModelPageUrl: model.authorUrl,
+      customModelOrigin: 'bundled_cc0',
+      customModelViewOnly: false,
+      sourceLabel: `${model.author} (${model.license})`,
+      hasOfficialDims: false,
+    },
+    paint: structuredClone(baseTpl.paint),
+    createdAt: now,
+    updatedAt: now,
+  };
+  return saveProject(project);
+}
+
+export async function createProjectFromSketchfabModel(
+  userId: string,
+  params: {
+    idbUrl: string;
+    name: string;
+    authorName: string;
+    authorUrl: string;
+    licenseLabel: string;
+    licenseUrl: string;
+    viewerUrl: string;
+    viewOnly: boolean;
+  }
+): Promise<ProjectRecord> {
+  const baseTpl = PROJECT_TEMPLATES[0]; // balanced baseline powertrain
+  const now = new Date().toISOString();
+  const project: ProjectRecord = {
+    id: `proj_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    userId,
+    name: params.name,
+    templateId: 'custom',
+    engine: structuredClone(baseTpl.engine),
+    vehicle: {
+      ...structuredClone(baseTpl.vehicle),
+      archetype: 'supercar',
+      customModelUrl: params.idbUrl,
+      customModelTitle: params.name,
+      customModelAuthor: params.authorName,
+      customModelAuthorUrl: params.authorUrl,
+      customModelLicense: params.licenseLabel,
+      customModelLicenseUrl: params.licenseUrl,
+      customModelPageUrl: params.viewerUrl,
+      customModelOrigin: 'sketchfab',
+      customModelViewOnly: params.viewOnly,
+      sourceLabel: `${params.authorName} (${params.licenseLabel}) · Sketchfab`,
+      hasOfficialDims: false,
+    },
+    paint: structuredClone(baseTpl.paint),
+    createdAt: now,
+    updatedAt: now,
+  };
+  return saveProject(project);
+}
+
+export async function createProjectFromLocalModel(
+  userId: string,
+  params: {
+    idbUrl: string;
+    name: string;
+    format: string;
+  }
+): Promise<ProjectRecord> {
+  const baseTpl = PROJECT_TEMPLATES[3];
+  const now = new Date().toISOString();
+  const project: ProjectRecord = {
+    id: `proj_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    userId,
+    name: params.name.replace(/\.(glb|gltf|stl|obj)$/i, ''),
+    templateId: 'custom',
+    engine: structuredClone(baseTpl.engine),
+    vehicle: {
+      ...structuredClone(baseTpl.vehicle),
+      archetype: 'sedan',
+      customModelUrl: params.idbUrl,
+      customModelTitle: params.name,
+      customModelAuthor: 'Local Student CAD',
+      customModelLicense: 'Private Local File',
+      customModelOrigin: 'user_local',
+      customModelViewOnly: false,
+      sourceLabel: `Local ${params.format.toUpperCase()} (${params.name})`,
+      hasOfficialDims: false,
+    },
+    paint: structuredClone(baseTpl.paint),
+    createdAt: now,
+    updatedAt: now,
+  };
+  return saveProject(project);
+}
+
 export async function seedStarterProjectsIfEmpty(
   userId: string
 ): Promise<ProjectRecord[]> {
@@ -313,7 +530,7 @@ export function exportProjectJson(project: ProjectRecord) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.mechora.json`;
+  a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}${BRAND.projectExt}`;
   document.body.appendChild(a);
   a.click();
   a.remove();

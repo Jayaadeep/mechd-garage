@@ -139,64 +139,64 @@ function ShowcaseTurntable({
     }
   });
 
-  const bodyColor = isPaint ? '#f97316' : isAero ? '#0ea5e9' : '#1e293b';
+  const bodyColor = isPaint ? '#ff7d36' : isAero ? '#33b3f1' : '#262422';
 
   return (
     <>
-      <color attach="background" args={[isSketch ? '#F4F6FA' : '#07090C']} />
-      <ambientLight intensity={isSketch ? 1.3 : 0.35} />
-      <directionalLight position={[5, 7, 4]} intensity={isSketch ? 0.5 : 1.6} />
+      <color attach="background" args={[isSketch ? '#DFD9D4' : '#151514']} />
+      <ambientLight intensity={isSketch ? 1.3 : 0.3} />
+      <directionalLight position={[5, 7, 4]} intensity={isSketch ? 0.5 : 1.45} color="#fff8f3" />
       <spotLight
         position={[-4, 5, -3]}
-        intensity={engineRevving ? 2.8 : 1.3}
-        color={engineRevving || isDyno ? '#f97316' : '#38bdf8'}
+        intensity={engineRevving ? 2.8 : 1.7}
+        color={engineRevving || isDyno ? '#ff7d36' : '#ffc7a8'}
       />
 
       {!isSketch && (
         <Environment resolution={128}>
           <Lightformer
             form="rect"
-            intensity={2.6}
+            intensity={2.4}
             position={[0, 5, 0]}
             rotation={[Math.PI / 2, 0, 0]}
             scale={[10, 4, 1]}
-            color="#ffffff"
+            color="#fff8f3"
           />
           <Lightformer
             form="rect"
-            intensity={1.5}
+            intensity={1.3}
             position={[-5, 2, 2]}
             rotation={[0, Math.PI / 2, 0]}
             scale={[6, 2, 1]}
-            color="#38bdf8"
+            color="#33b3f1"
           />
           <Lightformer
             form="rect"
-            intensity={1.4}
+            intensity={2.1}
             position={[5, 2, -2]}
             rotation={[0, -Math.PI / 2, 0]}
             scale={[6, 2, 1]}
-            color="#fb923c"
+            color="#ffc7a8"
           />
         </Environment>
       )}
 
-      {/* Reflective Showroom Turntable */}
+      {/* Reflective Optical Charcoal Turntable */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
         <circleGeometry args={[4.4, 48]} />
         {isSketch ? (
-          <meshStandardMaterial color="#e2e8f0" roughness={0.9} />
+          <meshStandardMaterial color="#d6cfc9" roughness={0.92} />
         ) : (
           <MeshReflectorMaterial
             blur={[260, 80]}
             resolution={512}
             mixBlur={0.9}
             mixStrength={32}
-            roughness={0.38}
+            roughness={0.4}
             depthScale={1}
-            color="#0b0e14"
+            color="#171615"
             metalness={0.65}
-            mirror={0.45}
+            mirror={0.42}
           />
         )}
       </mesh>
@@ -205,9 +205,9 @@ function ShowcaseTurntable({
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]}>
         <ringGeometry args={[3.15, 3.22, 64]} />
         <meshBasicMaterial
-          color={engineRevving || isDyno ? '#f97316' : isSketch ? '#0f172a' : '#38bdf8'}
+          color={engineRevving || isDyno ? '#ff7d36' : isSketch ? '#2c2825' : '#ffc7a8'}
           transparent
-          opacity={0.5}
+          opacity={0.42}
         />
       </mesh>
 
