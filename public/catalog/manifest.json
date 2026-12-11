@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-11T05:59:53.281Z",
+  "counts": {
+    "vehiclesTotal": 27374,
+    "vehiclesOfficialCount": 7701,
+    "enginesTotal": 343,
+    "real3dModelsBundled": 0,
+    "vehicleArchetypes": 41,
+    "engineTemplates": 46,
+    "shardsCount": 14
+  },
+  "shards": [
+    {
+      "id": "vehicles-00",
+      "label": "Shard 1 (2027–2021)",
+      "path": "/catalog/vehicles/vehicles-00.json",
+      "count": 2000,
+      "bytes": 9766843
+    },
+    {
+      "id": "vehicles-01",
+      "label": "Shard 2 (2021–2016)",
+      "path": "/catalog/vehicles/vehicles-01.json",
+      "count": 2000,
+      "bytes": 9804929
+    },
+    {
+      "id": "vehicles-02",
+      "label": "Shard 3 (2016–2011)",
+      "path": "/catalog/vehicles/vehicles-02.json",
+      "count": 2000,
+      "bytes": 9846035
+    },
+    {
+      "id": "vehicles-03",
+      "label": "Shard 4 (2011–2007)",
+      "path": "/catalog/vehicles/vehicles-03.json",
+      "count": 2000,
+      "bytes": 9888987
+    },
+    {
+      "id": "vehicles-04",
+      "label": "Shard 5 (2007–2001)",
+      "path": "/catalog/vehicles/vehicles-04.json",
+      "count": 2000,
+      "bytes": 9856286
+    },
+    {
+      "id": "vehicles-05",
+      "label": "Shard 6 (2001–1994)",
+      "path": "/catalog/vehicles/vehicles-05.json",
+      "count": 2000,
+      "bytes": 9851588
+    },
+    {
+      "id": "vehicles-06",
+      "label": "Shard 7 (1994–1987)",
+      "path": "/catalog/vehicles/vehicles-06.json",
+      "count": 2000,
+      "bytes": 9795612
+    },
+    {
+      "id": "vehicles-07",
+      "label": "Shard 8 (1987–1984)",
+      "path": "/catalog/vehicles/vehicles-07.json",
+      "count": 2000,
+      "bytes": 9822788
+    },
+    {
+      "id": "vehicles-08",
+      "label": "Shard 9 (1984–Mixed)",
+      "path": "/catalog/vehicles/vehicles-08.json",
+      "count": 2000,
+      "bytes": 8851224
+    },
+    {
+      "id": "vehicles-09",
+      "label": "Shard 10 (Mixed–Mixed)",
+      "path": "/catalog/vehicles/vehicles-09.json",
+      "count": 2000,
+      "bytes": 8153722
+    },
+    {
+      "id": "vehicles-10",
+      "label": "Shard 11 (Mixed–Mixed)",
+      "path": "/catalog/vehicles/vehicles-10.json",
+      "count": 2000,
+      "bytes": 8145068
+    },
+    {
+      "id": "vehicles-11",
+      "label": "Shard 12 (Mixed–Mixed)",
+      "path": "/catalog/vehicles/vehicles-11.json",
+      "count": 2000,
+      "bytes": 8154580
+    },
+    {
+      "id": "vehicles-12",
+      "label": "Shard 13 (Mixed–Mixed)",
+      "path": "/catalog/vehicles/vehicles-12.json",
+      "count": 2000,
+      "bytes": 8125592
+    },
+    {
+      "id": "vehicles-13",
+      "label": "Shard 14 (Mixed–Mixed)",
+      "path": "/catalog/vehicles/vehicles-13.json",
+      "count": 1374,
+      "bytes": 5592943
+    }
+  ],
+  "attributions": [
+    {
+      "id": "fueleconomy-gov",
+      "name": "U.S. Department of Energy / EPA FuelEconomy.gov Vehicle Dataset",
+      "url": "https://www.fueleconomy.gov/feg/download.shtml",
+      "license": "US Federal Public Domain",
+      "licenseUrl": "https://www.usa.gov/government-copyright",
+      "recordCount": 16452,
+      "coverageNotes": "Deduplicated from 50,744 raw EPA records (1984–present). Provides official make, model, year, drive, transmission, fuel, cylinders, displacement, aspiration.",
+      "retrievedAt": "2026-12-11"
+    },
+    {
+      "id": "wikidata-q3231690",
+      "name": "Wikidata Automobile Models (Q3231690) & Linked Engines",
+      "url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "license": "CC0 1.0 Universal (Public Domain)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "recordCount": 11736,
+      "coverageNotes": "7959 matched into EPA vehicles + 10922 standalone historic/global vehicles + 297 linked engine records. Provides official mass, wheelbase, length, width, height, country, and top speed where recorded.",
+      "retrievedAt": "2026-12-11"
+    },
+    {
+      "id": "nhtsa-vpic",
+      "name": "NHTSA Product Information Catalog and Vehicle Listing (vPIC)",
+      "url": "https://vpic.nhtsa.dot.gov/api/",
+      "license": "US Federal Public Domain",
+      "licenseUrl": "https://www.usa.gov/government-copyright",
+      "recordCount": 12475,
+      "coverageNotes": "Verified 12,475 global make records (372 passenger/truck canonical makes).",
+      "retrievedAt": "2026-12-11"
+    },
+    {
+      "id": "mechora-archetypes",
+      "name": "Mechora Parametric Archetypes & Reference Engine Templates",
+      "url": "https://github.com/Jayaadeep/mechora",
+      "license": "Estimated class baselines (marked Estimated in UI)",
+      "recordCount": 87,
+      "coverageNotes": "41 parametric vehicle archetypes and 46 reference engine kinematics/thermodynamic templates used when OEM dimensions are unavailable.",
+      "retrievedAt": "2026-12-11"
+    }
+  ]
+}
